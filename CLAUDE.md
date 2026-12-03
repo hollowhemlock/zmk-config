@@ -121,7 +121,7 @@ draw/
 ├── inputs/                  # Source files (edit directly)
 │   ├── config.yaml          # keymap-drawer configuration
 │   └── themes.yaml          # color themes for merged diagram generation
-└── outputs/
+└── outputs/                 # gitignored except merged/merged.svg (README image)
     ├── keymap_drawer/       # keymap-drawer generated (do not edit)
     │   └── base.yaml, base.svg
     └── merged/              # keymap stack-layers generated (do not edit)

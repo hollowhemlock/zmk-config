@@ -142,12 +142,12 @@ _release expr *west_args: preflight
 
     echo "Skipping firmware git add (artifacts are produced by CI)."
 
-    echo "Adding diagram files to git..."
-    diagram_files=( {{ draw_kd }}/*.{yaml,svg} {{ draw_merged }}/*.{yaml,svg} )
-    if ((${#diagram_files[@]})); then
-        git add "${diagram_files[@]}"
+    # only merged.svg is tracked (README image); other diagrams are gitignored
+    echo "Adding merged.svg to git..."
+    if [[ -f "{{ draw_merged }}/merged.svg" ]]; then
+        git add "{{ draw_merged }}/merged.svg"
     else
-        echo "No diagram artifacts found. Aborting..." >&2
+        echo "merged.svg not found. Aborting..." >&2
         exit 1
     fi
 

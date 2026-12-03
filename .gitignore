@@ -10,6 +10,12 @@ zmk
 *.png
 *.odg
 
+# Generated diagrams are archived in artifacts/; only merged.svg is
+# tracked because README.md embeds it.
+draw/outputs/keymap_drawer/
+draw/outputs/merged/*
+!draw/outputs/merged/merged.svg
+
 artifacts
 
 # Python
