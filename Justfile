@@ -118,25 +118,29 @@ build expr *west_args: preflight check _require_build_deps
     if [[ -n $reset ]] && ! grep -qxF "$reset" <<< "$targets"; then
         targets+=$'\n'"$reset"
     fi
+    marker=$(mktemp)
+    trap 'rm -f "$marker"' EXIT
     while IFS=, read -r board shield snippet artifact; do
         just _build_single "$board" "$shield" "$snippet" "$artifact" {{ west_args }}
     done <<< "$targets"
+
+    # archive only the firmware produced by this run
+    mapfile -t built < <(find "{{ out }}" -maxdepth 1 -type f \( -name '*.uf2' -o -name '*.bin' \) -newer "$marker")
+    just copy-artifacts "${built[@]}"
 
 # build firmware and autocommit changes (internal helper)
 _release expr *west_args: preflight
     #!/usr/bin/env bash
     set -euo pipefail
 
+    # draw before building so the build's archive includes current diagrams
+    echo "Drawing combo diagrams..."
+    just draw
+
     echo "Building firmware for {{ expr }}..."
     just build {{ expr }} {{ west_args }}
 
     echo "Skipping firmware git add (artifacts are produced by CI)."
-
-    echo "Drawing combo diagrams..."
-    just draw
-
-    echo "Copying artifacts to timestamped folder..."
-    just copy-artifacts
 
     echo "Adding diagram files to git..."
     diagram_files=( {{ draw_kd }}/*.{yaml,svg} {{ draw_merged }}/*.{yaml,svg} )
@@ -291,24 +295,30 @@ draw-merged-gaming: draw-base
 
     echo "Created {{ draw_merged }}/merged_gaming.svg"
 
-# copy all built artifacts from /firmware and /draw to /out with timestamp in a time-stamped folder
-copy-artifacts:
+# archive firmware (given files, or all of /firmware), diagrams and pinned
+# dependency revisions to artifacts/<YYYYMMDD_HHMMSS>-<commit>[-dirty]
+copy-artifacts *fw_files:
     #!/usr/bin/env bash
-    date=$(date +%Y%m%d)
-    dateTime=$(date +%Y%m%d_%H%M%S)
-    mkdir -p "{{ artifacts }}/$date"
+    set -euo pipefail
     shopt -s nullglob
-    fw_files=( {{ out }}/*.{uf2,bin} )
+    rev=$(git rev-parse --short HEAD)
+    [[ -z $(git status --porcelain -- config build.yaml) ]] || rev+="-dirty"
+    dest="{{ artifacts }}/$(date +%Y%m%d_%H%M%S)-$rev"
+    fw_files=( {{ fw_files }} )
+    ((${#fw_files[@]})) || fw_files=( {{ out }}/*.{uf2,bin} )
     kd_files=( {{ draw_kd }}/*.{yaml,svg} )
     merged_files=( {{ draw_merged }}/*.{yaml,svg} )
-    ((${#fw_files[@]})) && cp "${fw_files[@]}" "{{ artifacts }}/$date"
-    ((${#kd_files[@]})) && cp "${kd_files[@]}" "{{ artifacts }}/$date"
-    ((${#merged_files[@]})) && cp "${merged_files[@]}" "{{ artifacts }}/$date"
     if ! ((${#fw_files[@]} + ${#kd_files[@]} + ${#merged_files[@]})); then
         echo "No artifacts to copy." >&2
         exit 1
     fi
-    echo "Copied artifacts to {{ artifacts }}/$date"
+    mkdir -p "$dest"
+    # exact revisions of zmk, zephyr and modules, for reproducing this build
+    west manifest --freeze > "$dest/manifest.lock.yml"
+    ((${#fw_files[@]})) && cp "${fw_files[@]}" "$dest"
+    ((${#kd_files[@]})) && cp "${kd_files[@]}" "$dest"
+    ((${#merged_files[@]})) && cp "${merged_files[@]}" "$dest"
+    echo "Copied artifacts to $dest"
 
 # initialize west
 init: _require_build_deps
