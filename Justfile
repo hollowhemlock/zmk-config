@@ -113,6 +113,11 @@ build expr *west_args: preflight check _require_build_deps
     set -euo pipefail
     targets=$(just _parse_targets {{ expr }})
     [[ -z $targets ]] && echo "No matching targets found. Aborting..." >&2 && exit 1
+    # always build settings_reset alongside the requested targets
+    reset=$(just _parse_targets settings_reset)
+    if [[ -n $reset ]] && ! grep -qxF "$reset" <<< "$targets"; then
+        targets+=$'\n'"$reset"
+    fi
     while IFS=, read -r board shield snippet artifact; do
         just _build_single "$board" "$shield" "$snippet" "$artifact" {{ west_args }}
     done <<< "$targets"
