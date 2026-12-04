@@ -20,6 +20,10 @@ just release cradio  # Build + draw + copy artifacts
 just list            # List all build targets
 ```
 
+### Troubleshooting
+
+See [TROUBLESHOOTING.md](TROUBLESHOOTING.md), e.g. for right-half lag over wireless.
+
 ### References
 
 - [urob/zmk-config](https://github.com/urob/zmk-config)
